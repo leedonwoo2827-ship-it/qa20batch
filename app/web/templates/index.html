@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QA20Batch — 간밤 1:1 질문 초안 답변 일괄 생성</title>
+<style>
+  :root{
+    --bg:#f6f5f4; --card:#fff; --line:#e6e6e6; --field:#dcdcdc;
+    --fg:rgba(0,0,0,.92); --mut:#6c6863; --faint:#a39e98;
+    --acc:#ea6f1e; --acc2:#c2560f; --acc-soft:#fdf1e7; --acc-bd:#f5d6b9;
+    --ok:#1aae39; --bad:#c0392b; --blue:#2563eb;
+    --grad:linear-gradient(135deg,#f59e0b,#ea6f1e);
+    --shadow:0 .5px 2px rgba(0,0,0,.04),0 4px 14px rgba(0,0,0,.05);
+    --r:12px;
+  }
+  *{box-sizing:border-box}
+  html{color-scheme:light}
+  body{margin:0;background:var(--bg);color:var(--fg);
+    font-family:'Pretendard','Malgun Gothic',system-ui,sans-serif;font-size:14.5px;line-height:1.5;
+    -webkit-font-smoothing:antialiased}
+  a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+  header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:11px 22px;
+    background:var(--card);border-bottom:1px solid var(--line);flex-wrap:wrap}
+  header h1{margin:0;font-size:19px;font-weight:800;letter-spacing:-.3px;display:flex;align-items:center;gap:8px}
+  .logo{width:26px;height:26px;border-radius:8px;background:var(--grad);display:inline-block}
+  .grow{flex:1}
+  .llm{display:flex;align-items:center;gap:8px;font-size:13px;flex-wrap:wrap}
+  #llmStatus{color:var(--mut)}
+  button,select,input,textarea{font:inherit;color:var(--fg)}
+  button{cursor:pointer;font-weight:600;background:var(--card);border:1px solid var(--line);border-radius:9px;
+    padding:8px 13px;transition:.12s}
+  button:hover{border-color:var(--acc)} button:active{transform:scale(.98)}
+  button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+  button.primary:hover{background:var(--acc2);border-color:var(--acc2)}
+  button.sm{padding:5px 10px;font-size:12.5px}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  select,input[type=text],input[type=number]{background:var(--card);border:1px solid var(--field);
+    border-radius:8px;padding:6px 9px;outline:none}
+  input:focus,select:focus,textarea:focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-soft)}
+  nav.tabs{display:flex;gap:4px;padding:8px 22px 0;background:var(--card);border-bottom:1px solid var(--line);
+    flex-wrap:wrap;overflow-x:auto}
+  .tab{background:transparent;border:0;border-bottom:2px solid transparent;color:var(--mut);
+    border-radius:0;padding:10px 15px;font-weight:600;white-space:nowrap}
+  .tab:hover{color:var(--fg)} .tab.active{color:var(--acc);border-bottom-color:var(--acc)}
+  main{max-width:1160px;margin:0 auto;padding:20px 22px 60px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;
+    margin-bottom:14px;box-shadow:var(--shadow)}
+  .panel{display:none} .panel.active{display:block}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .muted{color:var(--mut);font-size:13px}
+  .toolbar{gap:8px}
+  .toolbar .grow{flex:1}
+  .badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px}
+  .badge.ai{background:var(--acc-soft);color:var(--acc2);border:1px solid var(--acc-bd)}
+  .badge.draft{background:#fdf1e7;color:#c2560f}
+  .badge.reviewed{background:#e6f7ea;color:#127a29}
+  .badge.empty{background:#eee;color:#888}
+  /* 3열 표 레이아웃: 질문 | AI답변 | 선생님칸 */
+  .qthead{display:grid;grid-template-columns:1fr 1.15fr .95fr;gap:12px;padding:0 14px 6px;
+    font-size:12px;font-weight:700;color:var(--mut);position:sticky;top:56px;z-index:2;
+    background:var(--bg)}
+  .qrow{display:grid;grid-template-columns:1fr 1.15fr .95fr;gap:12px;align-items:stretch;
+    background:var(--card);border:1px solid var(--line);border-left:4px solid var(--line);
+    border-radius:12px;padding:12px 14px;margin-bottom:10px;box-shadow:var(--shadow);transition:.18s}
+  .qrow.done{border-left-color:var(--acc);background:#fffdfb}
+  .qrow.reviewed{border-left-color:var(--ok);background:#f4fbf5}
+  .qrow.pending{border-left-color:#f0c088}
+  .qcol{display:flex;flex-direction:column;min-width:0}
+  .qhead{display:flex;align-items:center;gap:7px;margin-bottom:5px;font-size:12.5px;flex-wrap:wrap}
+  .qhead .no{font-weight:800;background:var(--acc);color:#fff;border-radius:6px;padding:1px 8px}
+  .qhead .who{color:var(--mut);font-size:11.5px}
+  .qtitle-in{font-weight:700;font-size:14px;border:1px solid transparent;border-radius:6px;
+    padding:3px 5px;margin:1px 0 5px;background:transparent;width:100%}
+  .qtitle-in:hover{border-color:var(--line)} .qtitle-in:focus{border-color:var(--acc);background:#fff;box-shadow:0 0 0 3px var(--acc-soft)}
+  .colhead{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--mut);font-weight:600;margin-bottom:3px}
+  .colhead .grow{flex:1}
+  textarea{width:100%;border:1px solid var(--line);border-radius:9px;background:#fbfaf9;color:#2a2a2a;
+    padding:9px 11px;resize:vertical;outline:none;font-size:13px;line-height:1.5}
+  textarea.qbody-ta{min-height:80px;flex:1;background:#f7f6f5}
+  textarea.ai{min-height:150px;flex:1} textarea.teacher{min-height:150px;flex:1}
+  .aihint{font-size:11px;color:var(--faint)}
+  @media(max-width:900px){
+    .qthead{display:none}
+    .qrow{grid-template-columns:1fr;border-left-width:4px}
+  }
+  .spin{width:13px;height:13px;border:2px solid var(--acc-bd);border-top-color:var(--acc);border-radius:50%;
+    display:inline-block;animation:sp .8s linear infinite;vertical-align:-2px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .log{background:#faf9f8;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12px;
+    color:var(--mut);max-height:150px;overflow:auto;white-space:pre-wrap;
+    font-family:'SFMono-Regular',Consolas,monospace}
+  .log .ok{color:var(--ok)} .log .err{color:var(--bad)}
+  .toast{position:fixed;right:16px;bottom:16px;background:var(--card);border:1px solid var(--line);
+    border-left:4px solid var(--acc);padding:11px 14px;border-radius:12px;box-shadow:var(--shadow);
+    max-width:340px;font-size:13px;z-index:20}
+  .toast.bad{border-left-color:var(--bad)}
+  .empty-hint{padding:30px;text-align:center;color:var(--mut)}
+  .stat-pill{display:inline-flex;gap:5px;align-items:center;background:var(--bg);border:1px solid var(--line);
+    border-radius:99px;padding:4px 11px;font-size:12.5px}
+  .set-grid{display:grid;grid-template-columns:150px 1fr;gap:10px 12px;align-items:start}
+  .set-grid label{color:var(--mut);font-size:13px;padding-top:7px}
+  .subj-edit{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+  .subj-edit .row{margin-bottom:6px}
+  /* 헤더에 고정되는 전역 진행 로그 */
+  .gprog{flex-basis:100%;display:none;margin-top:8px;border-top:1px solid var(--line);padding-top:8px}
+  .gprog.on{display:block}
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="logo"></span> QA20Batch</h1>
+  <span class="muted" style="font-size:12.5px">간밤 1:1 질문 · 초안 답변 일괄 생성</span>
+  <span class="grow"></span>
+  <div class="llm">
+    <span id="llmStatus">LLM 확인 중…</span>
+    <select id="llmProvider" onchange="llmSetProvider(this.value)" title="LLM 공급자">
+      <option value="codex">OpenAI (ChatGPT)</option>
+      <option value="agy">Google (Gemini)</option>
+    </select>
+    <button class="sm" onclick="llmLogin()">🔑 로그인</button>
+    <button class="sm" onclick="llmRefresh()" title="상태 새로고침">↻</button>
+  </div>
+  <div class="gprog" id="gprog">
+    <div class="row" style="margin-bottom:4px">
+      <b style="font-size:13px">진행 로그</b>
+      <span id="ghchip" class="muted" style="font-size:12px"></span>
+      <span class="grow"></span>
+      <button class="sm" onclick="hideProg()" title="닫기">✕</button>
+    </div>
+    <div class="log" id="glog" style="max-height:84px"></div>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs"></nav>
+<main id="panels"></main>
+
+<script>
+const $=s=>document.querySelector(s);
+const api=(p,o)=>fetch('/api/qa'+p,o).then(async r=>{if(!r.ok)throw new Error((await r.text())||r.status);return r;});
+const postJSON=(p,obj)=>api(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(obj)});
+const esc=s=>(s==null?'':String(s)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function toast(m,bad){const d=document.createElement('div');d.className='toast'+(bad?' bad':'');d.textContent=m;
+  document.body.appendChild(d);setTimeout(()=>d.remove(),3400);}
+
+let CFG=null;                 // 전체 설정
+const STATE={};               // subjectId -> {rows, answers:{}, source_file, jobId, poll}
+
+// ── LLM 상태 ───────────────────────────────────────────────────────────────
+async function llmRefresh(){
+  const el=$('#llmStatus');
+  try{const s=await(await api('/llm/status')).json();
+    if(!s.available){el.innerHTML='<span style="color:var(--bad)">● LLM 미연결</span> — codex(ChatGPT) 로그인 필요';return;}
+    if(s.provider)$('#llmProvider').value=s.provider;
+    const a=s.active||{};
+    if(a.authenticated)el.innerHTML=`<span style="color:var(--ok)">●</span> ${a.label||s.provider} · ${a.email||'로그인됨'}`;
+    else el.innerHTML=`<span style="color:var(--bad)">●</span> ${a.label||s.provider} · 로그인 필요 → [🔑 로그인]`;
+  }catch(e){el.textContent='LLM 상태 확인 실패';}
+}
+async function llmSetProvider(p){try{await postJSON('/llm/provider',{provider:p});llmRefresh();}catch(e){toast(e.message,true);}}
+async function llmLogin(){try{await postJSON('/llm/login',{provider:$('#llmProvider').value});
+  toast('새 콘솔에서 로그인 완료 후 ↻ 를 누르세요');}catch(e){toast('로그인 실행 실패: '+e.message,true);}}
+
+// ── 탭/패널 구성 ────────────────────────────────────────────────────────────
+async function loadConfig(){
+  CFG=await(await api('/config')).json();
+  buildTabs();
+}
+function buildTabs(){
+  const tabs=$('#tabs'), panels=$('#panels');
+  tabs.innerHTML=''; panels.innerHTML='';
+  (CFG.subjects||[]).forEach((s,i)=>{
+    STATE[s.id]=STATE[s.id]||{rows:[],answers:{},source_file:'',jobId:null};
+    const t=document.createElement('button');
+    t.className='tab'+(i===0?' active':'');t.dataset.tab=s.id;
+    t.textContent=s.name+(s.example?' ★':'');
+    t.onclick=()=>switchTab(s.id);
+    tabs.appendChild(t);
+    panels.insertAdjacentHTML('beforeend',subjectPanelHtml(s,i===0));
+  });
+  // 설정 탭
+  const st=document.createElement('button');
+  st.className='tab';st.dataset.tab='__settings';st.textContent='⚙ 설정';
+  st.onclick=()=>switchTab('__settings');
+  tabs.appendChild(st);
+  panels.insertAdjacentHTML('beforeend',`<section class="panel" id="p-__settings"></section>`);
+  (CFG.subjects||[]).forEach(s=>loadHistory(s.id));
+}
+function switchTab(id){
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===id));
+  document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));
+  $('#p-'+id).classList.add('active');
+  if(id==='__settings')renderSettings();
+}
+function subjectPanelHtml(s,active){
+  return `<section class="panel${active?' active':''}" id="p-${s.id}">
+    <div class="card">
+      <div class="row toolbar">
+        <label class="sm" style="display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:9px;padding:6px 11px;cursor:pointer;font-weight:600">
+          📂 엑셀 업로드<input type="file" accept=".xlsx,.xlsm" style="display:none" onchange="onUpload('${s.id}',event)"></label>
+        <button class="primary" onclick="genBatch('${s.id}')">⚡ 답변 일괄 생성</button>
+        <button class="sm" onclick="addQuestion('${s.id}')">＋ 문제 추가</button>
+        <button class="sm" onclick="dbSave('${s.id}')">💾 DB 저장</button>
+        <button class="sm" onclick="doExport('${s.id}','xlsx')">⬇ 엑셀</button>
+        <button class="sm" onclick="doExport('${s.id}','csv')">⬇ CSV</button>
+        <span class="grow"></span>
+        <span class="muted">📚 이력</span>
+        <select id="hist-${s.id}" onchange="loadBatch('${s.id}',this.value)" style="min-width:180px">
+          <option value="">이전 배치 불러오기…</option>
+        </select>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <span class="stat-pill">담당 <b id="teacher-${s.id}">${esc(s.teacher||'미지정')}</b></span>
+        <span class="stat-pill">질문 <b id="cnt-${s.id}">0</b>개</span>
+        <span class="muted" id="src-${s.id}"></span>
+      </div>
+    </div>
+    <div id="cards-${s.id}"><div class="empty-hint">엑셀을 업로드하면 질문이 카드로 표시됩니다.${s.example?' 샘플 양식은 <b>_sample</b> 폴더에 있습니다.':''}</div></div>
+  </section>`;
+}
+
+// ── 업로드 ──────────────────────────────────────────────────────────────────
+async function onUpload(sid,ev){
+  const f=ev.target.files[0]; if(!f)return; ev.target.value='';
+  const fd=new FormData(); fd.append('file',f);
+  toast('엑셀 분석 중…');
+  try{const r=await(await api('/upload',{method:'POST',body:fd})).json();
+    STATE[sid].rows=r.rows; STATE[sid].answers={}; STATE[sid].source_file=r.source_file||f.name;
+    renderCards(sid);
+    toast(`질문 ${r.count}개 불러옴`);
+  }catch(e){toast('업로드 실패: '+e.message,true);}
+}
+
+// ── 카드 렌더 (3열: 질문 | AI답변 | 선생님칸) ────────────────────────────────
+function renderCards(sid){
+  const st=STATE[sid], rows=st.rows||[];
+  $('#cnt-'+sid).textContent=rows.length;
+  $('#src-'+sid).textContent=st.source_file?('· '+st.source_file):'';
+  const wrap=$('#cards-'+sid);
+  if(!rows.length){wrap.innerHTML=`<div class="empty-hint">질문이 없습니다. <b>＋ 문제 추가</b>로 직접 입력하거나 엑셀을 업로드하세요.</div>`;return;}
+  const head=`<div class="qthead"><div>질문 <span class="aihint">(칸을 눌러 수정 가능 · 1번은 맨 아래)</span></div><div>🤖 AI 초안 답변</div><div>🧑‍🏫 선생님 답변</div></div>`;
+  const cardsHtml=rows.map((q,i)=>{
+    const a=st.answers[i]||{};
+    const ai=a.text||q.ai_answer||'';
+    const teacher=q.teacher_answer||'';
+    const who=[q.name,q.member_id,q.posted_at].filter(Boolean).join(' · ');
+    return `<div class="qrow" id="q-${sid}-${i}">
+      <div class="qcol">
+        <div class="qhead"><span class="no">${q.no??(i+1)}</span><span class="badge empty">대기</span>
+          <span class="who">${esc(who)}</span></div>
+        <input class="qtitle-in" id="ti-${sid}-${i}" value="${esc(q.title||'')}" placeholder="제목(선택)"
+          oninput="editField('${sid}',${i},'title',this.value)">
+        <textarea class="qbody-ta" id="bd-${sid}-${i}" placeholder="질문 내용을 입력/수정하세요"
+          oninput="editField('${sid}',${i},'body',this.value)">${esc(q.body||'')}</textarea>
+      </div>
+      <div class="qcol">
+        <div class="colhead">🤖 AI 초안 <span class="badge ai">임시</span><span class="grow"></span>
+          <button class="sm" onclick="genOne('${sid}',${i})" id="gen-${sid}-${i}">🔄 생성</button>
+          <button class="sm" onclick="copyAI('${sid}',${i})">복사</button></div>
+        <textarea class="ai" id="ai-${sid}-${i}" placeholder="[🔄 생성] 또는 [⚡ 일괄 생성]으로 채웁니다.">${esc(ai)}</textarea>
+      </div>
+      <div class="qcol">
+        <div class="colhead">🧑‍🏫 선생님 답변 <span class="aihint">(검토·수정 → DB)</span></div>
+        <textarea class="teacher" id="tc-${sid}-${i}" placeholder="선생님 최종 답변(선택)"
+          oninput="applyStatus('${sid}',${i})">${esc(teacher)}</textarea>
+      </div>
+    </div>`;
+  });
+  // 1번(index 0)이 맨 아래 · 새로 추가한 문제(높은 index)가 맨 위로
+  wrap.innerHTML=head+cardsHtml.reverse().join('');
+  rows.forEach((q,i)=>applyStatus(sid,i));
+}
+function editField(sid,i,field,val){if(STATE[sid].rows[i])STATE[sid].rows[i][field]=val;}
+function addQuestion(sid){
+  const st=STATE[sid]; st.rows=st.rows||[];
+  const nextNo=(st.rows.reduce((m,q)=>Math.max(m,+q.no||0),0))+1;
+  st.rows.push({no:nextNo,member_id:'',name:'',subject:'',title:'',body:'',posted_at:''});
+  renderCards(sid);
+  // 새 문제는 맨 위 박스로 표시됨 → 상단으로 스크롤 후 포커스
+  window.scrollTo({top:0,behavior:'smooth'});
+  const el=$('#bd-'+sid+'-'+(st.rows.length-1)); if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.focus();}
+}
+function copyAI(sid,i){const t=$('#ai-'+sid+'-'+i);if(!t||!t.value.trim())return toast('복사할 내용이 없습니다',true);
+  navigator.clipboard.writeText(t.value).then(()=>toast('복사됨 — 게시판에 붙여넣기')).catch(()=>{t.select();document.execCommand('copy');toast('복사됨');});}
+
+// 상태에 따라 행 색상 + 배지 갱신 (대기/생성중/AI초안/검토됨/실패)
+function applyStatus(sid,i){
+  const row=$('#q-'+sid+'-'+i); if(!row)return;
+  const a=STATE[sid].answers[i]||{};
+  const aiVal=($('#ai-'+sid+'-'+i)||{}).value||'';
+  const tcVal=($('#tc-'+sid+'-'+i)||{}).value||'';
+  let cls='qrow', badge='<span class="badge empty">대기</span>';
+  if(a.pending){cls='qrow pending';badge='<span class="badge ai"><span class="spin"></span> 생성중</span>';}
+  else if(a.ok===false){cls='qrow';badge='<span class="badge empty" style="color:var(--bad)">실패</span>';}
+  else if(aiVal.trim()){cls='qrow done';badge='<span class="badge draft">AI 초안</span>';}
+  if(tcVal.trim()){cls='qrow reviewed';badge='<span class="badge reviewed">검토됨</span>';}
+  row.className=cls;
+  const b=row.querySelector('.qhead .badge'); if(b)b.outerHTML=badge;
+}
+
+// ── 단일 문항 생성 / 재생성 ─────────────────────────────────────────────────
+async function genOne(sid,i){
+  const st=STATE[sid], q=st.rows[i]; if(!q)return;
+  q.title=($('#ti-'+sid+'-'+i)||{}).value||''; q.body=($('#bd-'+sid+'-'+i)||{}).value||'';
+  if(!q.title.trim()&&!q.body.trim())return toast('질문 내용을 입력하세요',true);
+  const btn=$('#gen-'+sid+'-'+i); if(btn){btn.disabled=true;btn.textContent='⏳';}
+  st.answers[i]={pending:true}; applyStatus(sid,i);
+  showProg(); logLine('개별 생성 #'+(q.no??(i+1))+' · '+((q.title||q.body)||'').slice(0,24));
+  try{const r=await(await postJSON('/answer',{subject:sid,title:q.title,body:q.body})).json();
+    st.answers[i]={ok:true,text:r.text};
+    const t=$('#ai-'+sid+'-'+i); if(t)t.value=r.text;
+    applyStatus(sid,i); logLine('✔ 개별 생성 완료 #'+(q.no??(i+1)),'ok'); toast('답변 생성 완료 (#'+(q.no??(i+1))+')');
+  }catch(e){st.answers[i]={ok:false,error:e.message};applyStatus(sid,i);logLine('✖ 개별 생성 실패 #'+(q.no??(i+1))+': '+e.message,'err');toast('생성 실패: '+e.message,true);}
+  finally{if(btn){btn.disabled=false;btn.textContent='🔄 생성';}}
+}
+
+// ── 전역 진행 로그 (헤더 고정) ───────────────────────────────────────────────
+function showProg(){$('#gprog').classList.add('on');}
+function hideProg(){$('#gprog').classList.remove('on');}
+function clearLog(){const l=$('#glog');if(l)l.textContent='';}
+function logLine(m,c){const l=$('#glog');if(!l)return;
+  const d=document.createElement('div');if(c)d.className=c;d.textContent=m;l.appendChild(d);l.scrollTop=l.scrollHeight;}
+function setHchip(t){const h=$('#ghchip');if(h)h.textContent=t||'';}
+
+// ── 일괄 답변 생성 ───────────────────────────────────────────────────────────
+async function genBatch(sid){
+  const st=STATE[sid];
+  if(!st.rows||!st.rows.length)return toast('먼저 엑셀 업로드 또는 ＋ 문제 추가',true);
+  // 화면의 현재 값(수정 포함) 보존
+  st.rows.forEach((q,i)=>{
+    q.title=($('#ti-'+sid+'-'+i)||{}).value??q.title;
+    q.body=($('#bd-'+sid+'-'+i)||{}).value??q.body;
+    q.teacher_answer=($('#tc-'+sid+'-'+i)||{}).value||'';
+    st.answers[i]={pending:true};
+  });
+  renderCards(sid);
+  const sname=(CFG.subjects.find(x=>x.id===sid)||{}).name||sid;
+  showProg(); clearLog(); setHchip('');
+  logLine('['+sname+'] 일괄 생성 시작 · 총 '+st.rows.length+'개');
+  try{const r=await(await postJSON('/batch',{subject:sid,rows:st.rows})).json();
+    st.jobId=r.job_id; poll(sid);
+  }catch(e){logLine('요청 실패: '+e.message,'err');toast(e.message,true);
+    st.rows.forEach((q,i)=>st.answers[i]={});renderCards(sid);}
+}
+function poll(sid){
+  const st=STATE[sid]; clearInterval(st.poll); let n=0;
+  st.poll=setInterval(async()=>{
+    try{const j=await(await api('/jobs/'+st.jobId)).json();
+      (j.log||[]).slice(n).forEach(l=>logLine(l));n=(j.log||[]).length;
+      setHchip(j.stage||'');
+      Object.entries(j.answers||{}).forEach(([k,v])=>{
+        const i=+k, t=$('#ai-'+sid+'-'+i); st.answers[i]=v;
+        if(t&&v.ok&&v.text!==undefined){t.value=v.text;}
+        applyStatus(sid,i);
+      });
+      if(j.status==='done'){clearInterval(st.poll);
+        logLine('✔ 완료 — 성공 '+(j.result?.ok??'?')+' / 실패 '+(j.result?.fail??'?'),'ok');
+        toast('일괄 답변 생성 완료');}
+      else if(j.status==='error'){clearInterval(st.poll);logLine('✖ 오류: '+(j.error||''),'err');toast('오류: '+(j.error||''),true);}
+    }catch(e){}
+  },900);
+}
+
+// ── 수집(현재 화면 값) ───────────────────────────────────────────────────────
+function collectItems(sid){
+  const st=STATE[sid];
+  return (st.rows||[]).map((q,i)=>({
+    no:q.no??(i+1), member_id:q.member_id, name:q.name, subject:q.subject,
+    title:($('#ti-'+sid+'-'+i)||{}).value??q.title,
+    body:($('#bd-'+sid+'-'+i)||{}).value??q.body,
+    posted_at:q.posted_at,
+    ai_answer:($('#ai-'+sid+'-'+i)||{}).value||'',
+    teacher_answer:($('#tc-'+sid+'-'+i)||{}).value||'',
+  }));
+}
+
+// ── 내보내기 / DB ────────────────────────────────────────────────────────────
+async function doExport(sid,fmt){
+  const items=collectItems(sid);
+  if(!items.length)return toast('내보낼 질문이 없습니다',true);
+  try{const r=await postJSON('/export',{subject:sid,items,fmt});
+    const blob=await r.blob();const cd=r.headers.get('Content-Disposition')||'';
+    const m=cd.match(/filename="?([^"]+)"?/);const fn=m?m[1]:('qa20.'+fmt);
+    const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=fn;a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),4000);toast((fmt==='csv'?'CSV':'엑셀')+' 내보냄');
+  }catch(e){toast('내보내기 실패: '+e.message,true);}
+}
+async function dbSave(sid){
+  const items=collectItems(sid);
+  if(!items.length)return toast('저장할 질문이 없습니다',true);
+  try{const r=await(await postJSON('/db/batch',{subject:sid,items,source_file:STATE[sid].source_file})).json();
+    toast('DB 저장됨 · 배치 #'+r.batch_id);loadHistory(sid);
+  }catch(e){toast('DB 저장 실패: '+e.message,true);}
+}
+async function loadHistory(sid){
+  try{const j=await(await api('/db/batches?subject='+encodeURIComponent(sid))).json();
+    const sel=$('#hist-'+sid);if(!sel)return;
+    sel.innerHTML='<option value="">이전 배치 불러오기…</option>'+(j.batches||[]).map(b=>
+      `<option value="${b.id}">#${b.id} · ${b.created_at?.slice(5,16).replace('T',' ')||''} · ${b.n}건</option>`).join('');
+  }catch(e){}
+}
+async function loadBatch(sid,id){
+  if(!id)return;
+  try{const j=await(await api('/db/batch/'+id)).json();
+    STATE[sid].rows=(j.items||[]).map(it=>({
+      no:it.no,member_id:it.member_id,name:it.name,subject:it.subject,title:it.title,body:it.body,
+      posted_at:it.posted_at,ai_answer:it.ai_answer,teacher_answer:it.teacher_answer}));
+    STATE[sid].answers={};STATE[sid].source_file='(DB #'+id+')';
+    (STATE[sid].rows).forEach((q,i)=>{if(q.ai_answer)STATE[sid].answers[i]={ok:true,text:q.ai_answer};});
+    renderCards(sid);toast('배치 #'+id+' 불러옴');
+  }catch(e){toast('불러오기 실패: '+e.message,true);}
+}
+
+// ── 설정 탭 ──────────────────────────────────────────────────────────────────
+function renderSettings(){
+  const p=$('#p-__settings');
+  p.innerHTML=`<div class="card">
+    <h3 style="margin:0 0 4px">⚙ 설정</h3>
+    <p class="muted" style="margin:0 0 12px">담당 과목·선생님·답변 프롬프트를 관리합니다. 저장하면 탭이 갱신됩니다.
+      (담당자가 자격증/과목을 여러 개 맡는 경우 여기서 추가하세요.)</p>
+    <div class="set-grid" style="margin-bottom:14px">
+      <label>LLM 공급자</label>
+      <div><select id="set-provider">
+        <option value="codex">OpenAI (ChatGPT · OAuth, 이 PC 권장)</option>
+        <option value="agy">Google (Gemini)</option></select>
+        <span class="muted" style="margin-left:8px">API 키 방식은 회사 PC 전용 — 여기선 ChatGPT 로그인만.</span></div>
+    </div>
+    <div id="subjEdits"></div>
+    <button class="sm" onclick="addSubject()">＋ 과목 추가</button>
+    <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+    <div class="alabel">컬럼 매핑 (엑셀 헤더 자동 인식용, JSON)</div>
+    <textarea id="set-colmap" style="min-height:120px;font-family:Consolas,monospace;font-size:12px">${esc(JSON.stringify(CFG.column_map||{},null,2))}</textarea>
+    <div class="row" style="margin-top:14px">
+      <button class="primary" onclick="saveSettings()">💾 설정 저장</button>
+      <span class="muted">★ 표시 과목에 <b>_sample</b> 폴더 양식 안내가 뜹니다.</span>
+    </div>
+  </div>`;
+  $('#set-provider').value=CFG.provider||'codex';
+  renderSubjEdits();
+}
+function renderSubjEdits(){
+  const box=$('#subjEdits');
+  box.innerHTML=(CFG.subjects||[]).map((s,i)=>`<div class="subj-edit" data-i="${i}">
+    <div class="row">
+      <span class="stat-pill">${i===0?'★ 1번(샘플)':''}#${i+1}</span>
+      <input type="text" class="se-name" value="${esc(s.name)}" placeholder="과목명" style="min-width:160px">
+      <input type="text" class="se-teacher" value="${esc(s.teacher||'')}" placeholder="담당 선생님" style="min-width:130px">
+      <label class="muted" style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" class="se-example" ${s.example?'checked':''}> 샘플대상</label>
+      <span class="grow"></span>
+      <button class="sm" onclick="delSubject(${i})">삭제</button>
+    </div>
+    <div class="alabel">답변 프롬프트 <span class="aihint">{title} {body} 자리표시자 사용 가능</span></div>
+    <textarea class="se-prompt" style="min-height:90px;font-size:12.5px">${esc(s.prompt||'')}</textarea>
+  </div>`).join('');
+}
+function collectSettings(){
+  const subs=[...document.querySelectorAll('#subjEdits .subj-edit')].map((el,idx)=>{
+    const orig=CFG.subjects[+el.dataset.i]||{};
+    return {
+      id:orig.id||('subject-'+Date.now()+'-'+idx),
+      name:el.querySelector('.se-name').value.trim()||('과목'+(idx+1)),
+      teacher:el.querySelector('.se-teacher').value.trim(),
+      example:el.querySelector('.se-example').checked,
+      prompt:el.querySelector('.se-prompt').value,
+    };
+  });
+  // 샘플대상은 하나만(첫 체크). 없으면 첫 과목.
+  let ex=false;subs.forEach(s=>{if(s.example&&!ex){ex=true;}else{s.example=false;}});
+  if(!ex&&subs.length)subs[0].example=true;
+  let colmap=CFG.column_map;
+  try{colmap=JSON.parse($('#set-colmap').value);}catch(e){toast('컬럼 매핑 JSON 오류 — 기존값 유지',true);}
+  return {...CFG,provider:$('#set-provider').value,subjects:subs,column_map:colmap};
+}
+function addSubject(){CFG=collectSettings();CFG.subjects.push({id:'subject-'+Date.now(),name:'새 과목',teacher:'',example:false,prompt:CFG.subjects[0]?.prompt||'질문에 답하세요.\n\n제목: {title}\n내용:\n{body}'});renderSubjEdits();}
+function delSubject(i){CFG=collectSettings();if(CFG.subjects.length<=1)return toast('최소 1개 과목이 필요합니다',true);CFG.subjects.splice(i,1);renderSubjEdits();}
+async function saveSettings(){
+  const cfg=collectSettings();
+  try{CFG=await(await postJSON('/config',cfg)).json();buildTabs();switchTab('__settings');
+    if($('#set-provider'))$('#set-provider').value=CFG.provider||'codex';
+    toast('설정 저장됨 — 탭 갱신');
+  }catch(e){toast('저장 실패: '+e.message,true);}
+}
+
+// ── 시작 ──────────────────────────────────────────────────────────────────
+loadConfig();llmRefresh();
+</script>
+</body>
+</html>

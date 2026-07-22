@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+data/*.db
+data/*.xlsx
+data/*.csv
+# 샘플·게시판 공지문은 사내 배포용(_sample) — GitHub 에는 올리지 않음
+_sample/

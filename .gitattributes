@@ -1,0 +1,2 @@
+# .bat 은 CRLF 바이트 그대로 보존 (LF 로 저장되면 Windows cmd 에서 깨짐 → ZIP 다운로드 대비)
+*.bat -text
