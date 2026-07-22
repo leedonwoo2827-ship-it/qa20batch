@@ -4,12 +4,24 @@
 **ChatGPT 로그인만으로 초안 답변을 한 번에 일괄 생성**하는 로컬 웹툴입니다.
 (선생님 검토 전, 아침에 먼저 올릴 임시 초안용 · API 키 불필요)
 
+## 사전 준비 — ChatGPT(Codex) 로그인 (답변 생성용, 최초 1회)
+
+답변 생성은 **OpenAI Codex CLI**를 통해 ChatGPT 계정으로 동작합니다. **API 키는 필요 없습니다.**
+아직 설치 안 돼 있으면(대부분 처음엔 없음):
+
+1. **Node.js 설치** — https://nodejs.org (LTS)
+2. **codex CLI 설치** — 터미널(명령 프롬프트)에서 `npm i -g @openai/codex`
+3. **로그인** — `codex login` → 브라우저에서 ChatGPT 로그인
+
+> `setup.bat`이 codex 설치 여부를 확인해 위 안내를 그대로 출력해 줍니다.
+
 ## 빠른 시작
 
 1. **다운로드** — 초록색 `Code` → `Download ZIP` → 압축 해제
-2. `setup.bat` 더블클릭 (가상환경 + 의존성 자동 설치, 최초 1회)
-3. 터미널에서 `codex login` 한 번 — ChatGPT OAuth 로그인 (답변 생성용)
+2. `setup.bat` 더블클릭 (가상환경 + 의존성 자동 설치 + codex 설치 여부 안내, 최초 1회)
+3. (위 **사전 준비**대로) `codex login` 완료
 4. `run.bat` 더블클릭 → 브라우저에서 http://localhost:8850 자동 오픈
+   - 헤더 상태가 초록불(로그인됨)이면 준비 완료
 
 ## 사용 흐름
 

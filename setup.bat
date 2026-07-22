@@ -29,7 +29,22 @@ if errorlevel 1 (
 )
 
 echo.
+echo ==========================================================================
+echo  [check] ChatGPT answer generation needs the OpenAI Codex CLI.
+echo ==========================================================================
+where codex >nul 2>nul
+if %errorlevel%==0 goto CODEX_OK
+echo  [!] codex CLI was NOT found on this PC.
+echo      Answer generation will NOT work until you install and log in:
+echo        1) Install Node.js         : https://nodejs.org  (LTS)
+echo        2) Install codex CLI       : npm i -g @openai/codex
+echo        3) Log in with ChatGPT     : codex login
+echo      (No API key needed - just your ChatGPT account.)
+goto CODEX_DONE
+:CODEX_OK
+echo  [ok] codex CLI found. If you have not logged in yet, run:  codex login
+:CODEX_DONE
+echo.
 echo [setup] Done! Now run run.bat
-echo         (To use ChatGPT answer generation, run "codex login" once in a terminal.)
 pause
 endlocal
